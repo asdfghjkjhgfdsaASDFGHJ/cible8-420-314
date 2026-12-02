@@ -1,4 +1,8 @@
-# Cible 8
+# Projet final 420-314
+
+Le [livrable 1 · Comptoir de prêt intelligent](livrable-1/README.md) présente le projet proposé, le schéma de fonctionnement, les composants et la répartition du travail. [Version PDF](livrable-1/Livrable_1_Comptoir_de_pret.pdf)
+
+## Cible 8
 
 **420-314 · Livrable 2 · Prototype des entrées et sorties**
 
