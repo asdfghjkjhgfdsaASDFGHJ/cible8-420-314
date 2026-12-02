@@ -2,7 +2,9 @@
 
 **420-314 · Livrable 1 · Choix et plan de projet · Automne 2026**
 
-[Plan en PDF](Livrable_1_Comptoir_de_pret.pdf) · [Dépôt GitHub de l’équipe](https://github.com/asdfghjkjhgfdsaASDFGHJ/cible8-420-314)
+**Projet réalisé individuellement par Adam Khalfane**
+
+[Plan en PDF](Livrable_1_Comptoir_de_pret.pdf) · [Dépôt GitHub du projet](https://github.com/asdfghjkjhgfdsaASDFGHJ/cible8-420-314)
 
 ## Problème et fonction
 
@@ -63,18 +65,18 @@ La maquette comporte deux casiers étiquetés A et B, deux petites boîtes de ki
 
 Le lecteur **MFRC522** est le composant nouveau principal. Son intégration demande de configurer le bus SPI, lire l’UID d’un badge, l’associer à un identifiant de démo et éviter les lectures répétées d’un badge tenu devant le lecteur. L’afficheur utilise le bus I²C sur d’autres broches. [Fiche NXP du MFRC522](https://www.nxp.com/docs/en/data-sheet/MFRC522.pdf) · [Chapitre I²C du cours](https://cegepmv.github.io/420-314/9-i2c/index.html) · [Fiche de l’OLED](https://www.pcboard.ca/bw/oled-128x32)
 
-## Répartition initiale et essais
+## Plan de travail et essais
 
-| Membre | Travail initial | Validation |
+| Étape | Travail prévu | Validation |
 | --- | --- | --- |
-| Adam Khalfane | Construire les casiers, brancher les capteurs et les DEL, étalonner la charge à vide et avec les kits. | Montrer que l’ADC varie, que la position donne deux états, que la PWM varie et que la DEL numérique s’allume et s’éteint. |
-| Membre 2 de l’équipe | Brancher le lecteur RFID et l’écran, programmer les modes et le journal. | Lire un badge de démo, afficher l’inventaire et vérifier le journal d’emprunt et de retour. |
-| Ensemble | Intégrer le matériel et tester le scénario de bout en bout. | Démontrer un prêt et trois retours successifs, dans le mauvais casier, avec une boîte incomplète et avec le kit complet. |
+| Montage et étalonnage | Construire les casiers, brancher les capteurs et les DEL, étalonner la charge à vide et avec les kits. | Montrer que l’ADC varie, que la position donne deux états, que la PWM varie et que la DEL numérique s’allume et s’éteint. |
+| Programmation | Brancher le lecteur RFID et l’écran, programmer les modes et le journal. | Lire un badge de démo, afficher l’inventaire et vérifier le journal d’emprunt et de retour. |
+| Intégration et démo | Intégrer un casier, puis le second. Tester le scénario de bout en bout. | Démontrer un prêt et trois retours successifs, dans le mauvais casier, avec une boîte incomplète et avec le kit complet. |
 
-Chaque membre fait un commit de sa contribution et le pousse dans le dépôt GitHub de l’équipe. Après les essais séparés du matériel, l’équipe intègre un casier puis le second, et termine par la validation de la démo et du journal.
+Adam effectue les essais et publie ses contributions dans le dépôt GitHub du projet.
 
 ## Sources et aide utilisée
 
 [Catalogue du cours](https://airtable.com/app1DhJbke7rmcxYz/shrb71ct8A6K8DiNG/tblfFzkF6xNzl8Wbn) · [Brochage Arduino](https://docs.arduino.cc/resources/pinouts/ABX00083-full-pinout.pdf) · [Pression KS0309](https://docs.keyestudio.com/projects/KS0309/en/latest/docs/KS0309.html) · [Fourche optique KS0009](https://docs.keyestudio.com/projects/KS0009/en/latest/docs/KS0009.html)
 
-ChatGPT a aidé à structurer le plan et à vérifier les fiches. Les seuils et la reconnaissance des badges seront testés sur le montage par l’équipe.
+ChatGPT a aidé à structurer le plan et à vérifier les fiches. Adam validera les seuils et la reconnaissance des badges sur le montage.
