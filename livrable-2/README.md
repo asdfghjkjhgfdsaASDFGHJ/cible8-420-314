@@ -2,22 +2,23 @@
 
 **Adam Khalfane · 420-314**
 
-Le prototype vérifie les deux capteurs et les deux sorties prévus pour le casier A. Le deuxième casier, l’écran et le journal seront ajoutés à l’étape d’intégration. [Plan du projet](../livrable-1/README.md) · [Consignes du cours](https://cegepmv.github.io/420-314/10-projet/index.html)
+Le prototype vérifie si un objet posé est détecté, lit un badge RFID, affiche l’état du casier et règle l’éclairage par bouton. Le journal sera ajouté à l’étape d’intégration. [Plan du projet](../livrable-1/README.md) · [Consignes du cours](https://cegepmv.github.io/420-314/10-projet/index.html)
 
 ## Câblage du casier A
 
-Préparer un Arduino Nano ESP32 avec MicroPython, un capteur de pression KS0309, une fourche optique KS0009, le module DEL RGB, le module DEL simple, un câble USB de données et des fils Dupont. Une petite boîte, un plateau et une languette en carton suffisent pour les essais.
+Le montage utilise un Arduino Nano ESP32 avec MicroPython, un capteur de pression KS0309, un écran OLED I²C de type SSD1306 de 128 × 32, un lecteur RC522 avec un badge et un bouton jaune. Le bouton règle le voyant intégré au Nano. Préparer aussi un câble USB de données, des fils Dupont et un petit support pour l’objet.
 
 Débrancher l’USB pour câbler. Utiliser les noms imprimés sur les modules. Le code utilise les numéros GPIO entre parenthèses. [Brochage Arduino Nano ESP32](https://docs.arduino.cc/resources/pinouts/ABX00083-full-pinout.pdf)
 
 | Module | Alimentation | Signal |
 | --- | --- | --- |
 | Capteur de pression KS0309 | `V → 3V3`, `G → GND` | `S → A0` (GPIO 1) |
-| Fourche optique KS0009 | `V → 3V3`, `G → GND` | `S → D2` (GPIO 5) |
-| DEL RGB à anode commune | `V → 3V3` | `R → D5` (GPIO 8), laisser les canaux `G` et `B` libres |
-| DEL simple sur module | `V → 3V3`, `G → GND` | `S → D3` (GPIO 6) |
+| OLED SSD1306 128 × 32 | `VCC → rail + (3V3)`, `GND → rail − (GND)` | `SDA → A4` (GPIO 11), `SCK → A5` (GPIO 12). La broche `SCK` de cet écran sert d’horloge I²C. |
+| Lecteur RFID RC522 | `3.3V → 3V3`, `GND → GND` | `SDA/CS → D10`, `SCK → D13`, `MOSI → D11`, `MISO → D12`, `RST → D9`, laisser `IRQ` libre |
+| Bouton jaune Keyestudio KS0029 | `V → rail + (3V3)`, `G → rail − (GND)` | `S → D4` (GPIO 7) |
+| Voyant intégré au Nano ESP32 | Alimenté par le Nano | Canal GPIO 45, déjà câblé sur la carte |
 
-Poser le plateau sur la zone sensible du KS0309 pour que la boîte y transmette sa charge. Utiliser une boîte légère et respecter la plage du capteur de 0 à 500 g. Fixer la languette afin qu’elle coupe le faisceau de la fourche quand la boîte atteint le fond du casier. [Fiche KS0309](https://docs.keyestudio.com/projects/KS0309/en/latest/docs/KS0309.html) · [Fiche KS0009](https://docs.keyestudio.com/projects/KS0009/en/latest/docs/KS0009.html)
+Poser la pastille du KS0309 sur un fond rigide et plat. Mettre un petit patin de caoutchouc ou de mousse ferme au centre du rond sensible, puis poser l’objet sur ce patin pour lui transmettre le poids. Le patin doit tenir dans le rond. Si le plateau touche le fond ou les côtés du casier, il peut détourner une partie de la charge. Respecter la plage de 0 à 500 g. [Fiche KS0309](https://docs.keyestudio.com/projects/KS0309/en/latest/docs/KS0309.html)
 
 ## Lancer les essais dans VS Code
 
@@ -34,16 +35,18 @@ essais_comptoir.menu()
 
 | Essai | Action pendant la démo | Résultat attendu | Observation sur le montage |
 | --- | --- | --- | --- |
-| **1 · Entrée analogique** | Laisser le plateau à vide, poser la boîte, puis l’enlever pendant les huit secondes. | La valeur ADC varie. La console indique les valeurs minimale et maximale. | À relever · vide et boîte posée |
-| **2 · Entrée numérique** | Insérer et retirer la languette de la fourche. | La console passe d’un état `0` ou `1` à l’autre, puis revient à l’état initial. | À relever · faisceau libre et coupé |
-| **3 · Sortie PWM** | Observer le canal rouge de la DEL RGB. | L’intensité monte par paliers de 0 à 100 %, puis la DEL s’éteint. | À confirmer sur le montage |
-| **4 · Sortie numérique** | Observer la DEL simple. | Elle alterne deux fois entre allumée et éteinte. | À confirmer sur le montage |
+| **1 · Pression, entrée analogique** | Lancer un relevé à vide et un relevé avec l’objet posé sans appuyer. Retirer et reposer l’objet pendant les 15 secondes suivantes. | Les plages ADC se distinguent. L’OLED affiche « Objet présent » ou « Casier vide ». | Réponse à l’appui observée. Détection par le seul poids à confirmer. |
+| **4 · OLED, sortie numérique I²C** | Lancer l’essai et observer l’écran. | L’écran affiche le comptoir et, après la lecture du badge, le DA fictif. | À confirmer sur le montage. |
+| **5 · RFID, entrée numérique SPI** | Approcher un seul badge du lecteur. | La console affiche la version et l’UID du badge compatible. Le premier badge lu pendant la session reçoit le DA de démo `0000001`. | Fonctionnement du lecteur confirmé pendant le montage. |
+| **6 · Bouton et sortie PWM** | Appuyer trois fois sur le bouton en observant le voyant du Nano pendant l’essai de 20 secondes. | Le voyant s’allume doucement, devient plus brillant, puis s’éteint. | À confirmer sur le montage. |
 
-La valeur ADC représente le signal électrique du capteur. Pour le projet, les références à vide et avec le kit complet serviront à étalonner chaque casier. Le programme affiche les changements numériques qui restent stables pendant au moins 30 ms. Sur la DEL RGB à anode commune, le canal rouge s’allume pendant le niveau bas de la PWM, d’où l’inversion du rapport cyclique dans le code. [Référence MicroPython pour l’ESP32](https://docs.micropython.org/en/latest/esp32/quickref.html)
+L’essai 1 utilise la plage ADC à 0 dB. Il moyenne 16 lectures par mesure et compare 10 mesures à vide à 10 mesures avec l’objet. Si les plages sont suffisamment séparées, le seuil est calculé entre les deux. Sinon, la console signale que le poids appliqué n’est pas détectable de façon fiable dans cette configuration. [Référence MicroPython pour l’ESP32](https://docs.micropython.org/en/latest/esp32/quickref.html)
+
+L’essai 6 commande un seul canal du voyant à 1 kHz. Les appuis font passer le temps d’allumage par cycle de 0 % à 35 %, puis à 80 % et de nouveau à 0 %. Cette variation d’intensité illustre la sortie analogique simulée par PWM. L’essai filtre les rebonds du bouton pendant 30 ms et éteint le voyant quand il se termine. [Fiche du bouton KS0029](https://docs.keyestudio.com/projects/KS0029/en/latest/docs/KS0029.html) · [Sortie analogique du cours](https://cegepmv.github.io/420-314/6-analogout/index.html)
 
 ## Composant nouveau · Lecteur RFID MFRC522
 
-Le lecteur permettra d’associer un prêt au badge de démonstration. Le Nano communiquera avec lui en **SPI**. Le premier essai d’intégration consistera à lire l’UID d’un badge compatible, à l’associer à un identifiant de démo et à éviter les lectures répétées tant que le badge reste devant le lecteur. Le câblage SPI prévu figure dans le [plan du projet](../livrable-1/README.md#matériel-et-attribution-préliminaire-des-broches). [Fiche technique NXP](https://www.nxp.com/docs/en/data-sheet/MFRC522.pdf)
+Le lecteur permettra d’associer un prêt au badge de démonstration. L’essai 5 vérifie la communication **SPI** et cherche un badge pendant 15 secondes. Après une lecture réussie, le menu réapparaît. Le journal des emprunts sera ajouté à l’intégration. [Fiche technique NXP](https://www.nxp.com/docs/en/data-sheet/MFRC522.pdf)
 
 ## Utilisation de l’IA
 
