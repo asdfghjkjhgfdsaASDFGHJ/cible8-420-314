@@ -4,7 +4,7 @@ from machine import ADC, Pin, PWM, SoftI2C, SoftSPI
 from time import sleep_ms, ticks_diff, ticks_ms
 
 GPIO_PRESSION = 1        # A0
-GPIO_BOUTON = 7          # D4
+GPIO_POTENTIOMETRE = 2   # A1
 GPIO_OLED_SDA = 11       # A4
 GPIO_OLED_SCL = 12       # A5
 GPIO_VOYANT = 45         # Canal du voyant intégré, actif à l’état bas
@@ -12,12 +12,11 @@ GPIO_VOYANT = 45         # Canal du voyant intégré, actif à l’état bas
 DUREE_PRESSION_MS = 15000
 DUREE_RFID_MS = 15000
 DUREE_ECLAIRAGE_MS = 20000
-REBOND_MS = 30
 MAX_PWM = 65535
 DA_DEMO = "0000001"
 
 
-def _mesurer_pression(adc):
+def _moyenne_adc(adc):
     total = 0
     for _ in range(16):
         total += adc.read_u16()
@@ -26,7 +25,7 @@ def _mesurer_pression(adc):
 
 
 def _plage_pression(adc, nom):
-    lectures = [_mesurer_pression(adc) for _ in range(10)]
+    lectures = [_moyenne_adc(adc) for _ in range(10)]
     debut, fin = min(lectures), max(lectures)
     print("{} | ADC entre {} et {}".format(nom, debut, fin))
     return debut, fin
@@ -57,7 +56,7 @@ def test_pression():
     print("Objet présent. Retire et repose l’objet pendant 15 secondes.")
     debut = ticks_ms()
     while ticks_diff(ticks_ms(), debut) < DUREE_PRESSION_MS:
-        valeur = _mesurer_pression(adc)
+        valeur = _moyenne_adc(adc)
         seuil_actif = seuil - marge if present else seuil + marge
         nouvel_etat = valeur * sens >= seuil_actif
         if nouvel_etat != present:
@@ -68,30 +67,36 @@ def test_pression():
         sleep_ms(80)
 
 
+def test_pression_directe():
+    """Montre la réponse analogique quand on appuie, puis qu’on relâche."""
+    adc = ADC(Pin(GPIO_PRESSION), atten=ADC.ATTN_0DB)
+    input("Laisse la pastille libre, puis appuie sur Entrée. ")
+    reference = _moyenne_adc(adc)
+    print("Pendant 15 secondes, appuie doucement au centre du rond, puis relâche.")
+    debut = ticks_ms()
+    while ticks_diff(ticks_ms(), debut) < DUREE_PRESSION_MS:
+        valeur = _moyenne_adc(adc)
+        print("Pression | ADC : {} | Écart : {:+d}".format(valeur, valeur - reference))
+        sleep_ms(300)
+
+
 def test_eclairage():
-    """Le bouton passe le voyant intégré de faible à fort, puis l’éteint."""
-    bouton = Pin(GPIO_BOUTON, Pin.IN, Pin.PULL_UP)
+    """Le potentiomètre règle le temps d’allumage du voyant intégré."""
+    adc = ADC(Pin(GPIO_POTENTIOMETRE), atten=ADC.ATTN_11DB)
     voyant = Pin(GPIO_VOYANT, Pin.OUT, value=1)
     pwm = PWM(voyant, freq=1000, duty_u16=MAX_PWM)
-    intensites = (0, 35, 80)
-    niveau = 0
-    etat_stable = candidat = bouton.value()
-    debut = depuis = ticks_ms()
+    precedent = None
+    debut = ticks_ms()
     try:
-        print("Pendant 20 secondes, appuie sur le bouton jaune pour passer à 35 %, 80 %, puis 0 %.")
+        print("Pendant 20 secondes, tourne la molette d’une butée à l’autre.")
         while ticks_diff(ticks_ms(), debut) < DUREE_ECLAIRAGE_MS:
-            maintenant = ticks_ms()
-            lecture = bouton.value()
-            if lecture != candidat:
-                candidat, depuis = lecture, maintenant
-            if candidat != etat_stable and ticks_diff(maintenant, depuis) >= REBOND_MS:
-                etat_stable = candidat
-                if etat_stable == 0:
-                    niveau = (niveau + 1) % len(intensites)
-                    intensite = intensites[niveau]
-                    pwm.duty_u16(MAX_PWM * (100 - intensite) // 100)
-                    print("Voyant | Temps allumé par cycle : {} %".format(intensite))
-            sleep_ms(10)
+            valeur = _moyenne_adc(adc)
+            intensite = (valeur * 100 + MAX_PWM // 2) // MAX_PWM
+            if intensite != precedent:
+                precedent = intensite
+                pwm.duty_u16(MAX_PWM * (100 - intensite) // 100)
+                print("Molette | ADC : {} | DEL : {} %".format(valeur, intensite))
+            sleep_ms(80)
     finally:
         pwm.deinit()
         voyant.init(Pin.OUT, value=1)
@@ -111,20 +116,22 @@ def afficher_oled(lignes, signaler=True):
             return
 
         # Initialisation SSD1306 en adressage horizontal, 128 colonnes et quatre pages.
-        bus.writeto(adresse, bytes((
+        initialisation = bytes((
             0x00, 0xAE, 0xD5, 0x80, 0xA8, 31, 0xD3, 0, 0x40, 0x8D, 0x14,
             0x20, 0x00, 0xA1, 0xC8, 0xDA, 0x02, 0x81, 0x8F, 0xD9, 0xF1,
             0xDB, 0x30, 0xA4, 0xA6, 0x21, 0, 127, 0x22, 0, 3,
-        )))
+        ))
+        if bus.writeto(adresse, initialisation) != len(initialisation):
+            raise OSError("Initialisation OLED incomplète")
         donnees = bytearray(1 + largeur * hauteur // 8)
         donnees[0] = 0x40  # Octet de contrôle I²C pour les données d’image.
         ecran = framebuf.FrameBuffer(memoryview(donnees)[1:], largeur, hauteur, framebuf.MONO_VLSB)
         for numero, ligne in enumerate(lignes[:4]):
             ecran.text(ligne[:16], 0, 8 * numero)
-        bus.writeto(adresse, donnees)
-        bus.writeto(adresse, b"\x00\xAF")
+        if bus.writeto(adresse, donnees) != len(donnees) or bus.writeto(adresse, b"\x00\xAF") != 2:
+            raise OSError("Transfert OLED incomplet")
         if signaler:
-            print("OLED | Texte affiché à l’adresse 0x{:02X}.".format(adresse))
+            print("OLED | {} octets transmis à 0x{:02X}.".format(len(donnees), adresse))
     except OSError:
         if signaler:
             print("Erreur de communication OLED. Vérifie l’alimentation et les fils I2C.")
@@ -280,6 +287,7 @@ def menu():
 
     essais = {
         "1": test_pression,
+        "2": test_pression_directe,
         "4": afficher_test,
         "5": tester_badge,
         "6": test_eclairage,
@@ -287,10 +295,11 @@ def menu():
 
     while True:
         print("\nCOMPTOIR DE PRÊT | Essais du casier A")
-        print("1  Capteur de pression  (A0, ADC)")
+        print("1  Détection de l’objet (pression A0)")
+        print("2  Pression en direct   (appui et relâchement)")
         print("4  Afficheur OLED       (I2C, A4 et A5)")
         print("5  Lecteur RFID         (SPI, badge bleu)")
-        print("6  Bouton et voyant     (D4, PWM intégrée)")
+        print("6  Molette et éclairage (A1, PWM intégrée)")
         print("0  Quitter")
         choix = input("Essai > ").strip()
 
