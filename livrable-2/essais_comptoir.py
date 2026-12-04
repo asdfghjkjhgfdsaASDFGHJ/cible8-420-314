@@ -8,6 +8,7 @@ GPIO_POTENTIOMETRE = 2   # A1
 GPIO_OLED_SDA = 11       # A4
 GPIO_OLED_SCL = 12       # A5
 GPIO_VOYANT = 45         # Canal du voyant intégré, actif à l’état bas
+GPIO_D9 = 18             # RST du RFID ou DEL externe selon le branchement
 
 DUREE_PRESSION_MS = 15000
 DUREE_RFID_MS = 15000
@@ -80,11 +81,12 @@ def test_pression_directe():
         sleep_ms(300)
 
 
-def test_eclairage():
-    """Le potentiomètre règle le temps d’allumage du voyant intégré."""
-    adc = ADC(Pin(GPIO_POTENTIOMETRE), atten=ADC.ATTN_11DB)
-    voyant = Pin(GPIO_VOYANT, Pin.OUT, value=1)
-    pwm = PWM(voyant, freq=1000, duty_u16=MAX_PWM)
+def test_eclairage(gpio_potentiometre, gpio_del, actif_bas):
+    """Le potentiomètre règle le temps d’allumage de la DEL en PWM."""
+    adc = ADC(Pin(gpio_potentiometre), atten=ADC.ATTN_11DB)
+    niveau_eteint = int(actif_bas)
+    voyant = Pin(gpio_del, Pin.OUT, value=niveau_eteint)
+    pwm = PWM(voyant, freq=1000, duty_u16=MAX_PWM * niveau_eteint)
     precedent = None
     debut = ticks_ms()
     try:
@@ -94,12 +96,13 @@ def test_eclairage():
             intensite = (valeur * 100 + MAX_PWM // 2) // MAX_PWM
             if intensite != precedent:
                 precedent = intensite
-                pwm.duty_u16(MAX_PWM * (100 - intensite) // 100)
+                rapport_haut = 100 - intensite if actif_bas else intensite
+                pwm.duty_u16(MAX_PWM * rapport_haut // 100)
                 print("Molette | ADC : {} | DEL : {} %".format(valeur, intensite))
             sleep_ms(80)
     finally:
         pwm.deinit()
-        voyant.init(Pin.OUT, value=1)
+        voyant.init(Pin.OUT, value=niveau_eteint)
 
 
 def afficher_oled(lignes, signaler=True):
@@ -178,7 +181,7 @@ def _lire_uid(transmettre):
 def test_rfid():
     """Vérifie le bus SPI et lit l’identifiant d’un badge de démonstration."""
     cs = Pin(21, Pin.OUT, value=1)     # D10, marqué SDA sur le RC522
-    reset = Pin(18, Pin.OUT, value=0)  # D9
+    reset = Pin(GPIO_D9, Pin.OUT, value=0)
     spi = SoftSPI(
         baudrate=500_000, polarity=0, phase=0,
         sck=Pin(48), mosi=Pin(38), miso=Pin(47),  # D13, D11, D12
@@ -290,7 +293,8 @@ def menu():
         "2": test_pression_directe,
         "4": afficher_test,
         "5": tester_badge,
-        "6": test_eclairage,
+        "6": lambda: test_eclairage(GPIO_POTENTIOMETRE, GPIO_VOYANT, actif_bas=True),
+        "7": lambda: test_eclairage(GPIO_PRESSION, GPIO_D9, actif_bas=False),
     }
 
     while True:
@@ -300,6 +304,7 @@ def menu():
         print("4  Afficheur OLED       (I2C, A4 et A5)")
         print("5  Lecteur RFID         (SPI, badge bleu)")
         print("6  Molette et éclairage (A1, PWM intégrée)")
+        print("7  Molette et DEL externe (A0/D9, RFID RST débranché)")
         print("0  Quitter")
         choix = input("Essai > ").strip()
 
